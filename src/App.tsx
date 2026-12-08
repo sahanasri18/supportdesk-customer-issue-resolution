@@ -27,10 +27,18 @@ export default function App() {
   const [stepText, setStepText] = useState('');
   const [resolutionText, setResolutionText] = useState('');
   const [activeNav, setActiveNav] = useState('Overview');
+  const [storageError, setStorageError] = useState('');
 
   const persistTickets = (next: Ticket[]) => {
-    setTickets(next);
-    localStorage.setItem('supportdesk-tickets', JSON.stringify(next));
+    try {
+      localStorage.setItem('supportdesk-tickets', JSON.stringify(next));
+      setTickets(next);
+      setStorageError('');
+      return true;
+    } catch {
+      setStorageError('Changes could not be saved in this browser. Check available storage space or browser privacy settings, then try again.');
+      return false;
+    }
   };
   const counts = useMemo(() => getTicketCounts(tickets), [tickets]);
   const filtered = useMemo(() => tickets.filter(ticket => {
@@ -55,20 +63,41 @@ export default function App() {
   const addTicket = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const customer = String(data.get('customer') ?? '').trim();
+    const subject = String(data.get('subject') ?? '').trim();
+    const description = String(data.get('description') ?? '').trim();
+    if (!customer || !subject || !description) {
+      setStorageError('Customer name, issue title, and description cannot be blank.');
+      return;
+    }
+    setStorageError('');
     const now = stamp();
     const ticket: Ticket = {
       id: `SD-${Math.max(1049, ...tickets.map(t => Number(t.id.replace('SD-', '')) + 1))}`,
-      customer: String(data.get('customer')).trim(),
-      subject: String(data.get('subject')).trim(),
-      description: String(data.get('description')).trim(),
+      customer,
+      subject,
+      description,
       category: String(data.get('category')) as Ticket['category'],
       priority: String(data.get('priority')) as Ticket['priority'],
       status: 'Open', createdAt: now, updatedAt: now, agent: 'Unassigned',
       troubleshooting: [], resolutionNote: '',
       activity: [{ id: crypto.randomUUID(), message: 'Ticket created', kind: 'created', author: 'Alex Morgan', createdAt: now }],
     };
-    persistTickets([ticket, ...tickets]);
-    setShowNewTicket(false);
+    if (persistTickets([ticket, ...tickets])) setShowNewTicket(false);
+  };
+
+  const resetDemoData = () => {
+    if (!window.confirm('Reset all tickets to the original demo records? Your current browser data will be replaced.')) return;
+    const demoTickets = sampleTickets.map(ticket => ({
+      ...ticket,
+      activity: [makeActivity('Demo ticket loaded', 'created')],
+    }));
+    persistTickets(demoTickets);
+    setSelectedId(null);
+    setQuery('');
+    setStatusFilter('All statuses');
+    setCategoryFilter('All categories');
+    setPriorityFilter('All priorities');
   };
 
   const changeTicket = (id: string, patch: Partial<Ticket>, activity?: TicketActivity) => {
@@ -132,7 +161,8 @@ export default function App() {
               <div className="status-legend"><StatusLine label="Open" value={counts.open} color="purple"/><StatusLine label="In progress" value={counts.progress} color="blue"/><StatusLine label="Resolved" value={counts.resolved} color="green"/></div>
             </div>
           </section>
-          <section className="panel tickets-panel"><div className="panel-heading tickets-heading"><div><h2>Support tickets</h2><p>Open a ticket to add troubleshooting notes and track its resolution</p></div><div className="ticket-actions"><button className="export-button" onClick={exportCsv} disabled={filtered.length===0}>Export CSV</button><button className="text-button" onClick={() => {setStatusFilter('All statuses');setCategoryFilter('All categories');setPriorityFilter('All priorities');setQuery('')}}>Clear filters</button></div></div>
+          <section className="panel tickets-panel"><div className="panel-heading tickets-heading"><div><h2>Support tickets</h2><p>Open a ticket to add troubleshooting notes and track its resolution</p></div><div className="ticket-actions"><button className="reset-button" onClick={resetDemoData}>Reset demo data</button><button className="export-button" onClick={exportCsv} disabled={filtered.length===0}>Export CSV</button><button className="text-button" onClick={() => {setStatusFilter('All statuses');setCategoryFilter('All categories');setPriorityFilter('All priorities');setQuery('')}}>Clear filters</button></div></div>
+            {storageError && <p className="storage-error" role="alert">{storageError}</p>}
             <div className="table-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search tickets, customers..." /></div><div className="filter-group"><label className="filter-select"><Filter size={15}/><select aria-label="Filter by status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All statuses</option><option>Open</option><option>In Progress</option><option>Resolved</option></select><ChevronDown size={13}/></label><label className="filter-select compact-filter"><select aria-label="Filter by category" value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option>All categories</option><option>Hardware</option><option>Software</option><option>Network</option><option>Account</option><option>Other</option></select><ChevronDown size={13}/></label><label className="filter-select compact-filter"><select aria-label="Filter by priority" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)}><option>All priorities</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select><ChevronDown size={13}/></label></div></div>
             <div className="table-scroll"><table><thead><tr><th>Ticket</th><th>Customer</th><th>Category</th><th>Priority</th><th>Assigned agent</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>
               {filtered.map(ticket=><tr key={ticket.id}><td><button className="ticket-open" onClick={()=>{setSelectedId(ticket.id);setResolutionText(ticket.resolutionNote)}}><strong className="ticket-id">{ticket.id}</strong><span className="ticket-subject">{ticket.subject}</span></button></td><td><div className="customer-cell"><div className="customer-avatar">{ticket.customer.split(' ').map(x=>x[0]).slice(0,2).join('')}</div>{ticket.customer}</div></td><td><span className="category-pill">{ticket.category}</span></td><td><Priority value={ticket.priority}/></td><td>{ticket.agent}</td><td><span className={`status-pill ${statusClass[ticket.status]}`}><i/>{ticket.status}</span></td><td className="date-cell">{formatDate(ticket.createdAt)}</td><td><button className="row-open" onClick={()=>{setSelectedId(ticket.id);setResolutionText(ticket.resolutionNote)}}>Details <ArrowUpRight size={12}/></button></td></tr>)}
@@ -143,13 +173,13 @@ export default function App() {
           <footer className="footer"><span>© 2026 SupportDesk. Built for better support.</span><span><ShieldCheck size={14}/> Demo data stays in this browser</span></footer>
         </div>
       </main>
-      {showNewTicket&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowNewTicket(false)}}><form className="ticket-modal" onSubmit={addTicket}><div className="modal-head"><div><span className="eyebrow">NEW REQUEST</span><h2>Create a support ticket</h2><p>Capture the customer's issue to get it moving.</p></div><button type="button" className="close-button" onClick={()=>setShowNewTicket(false)}>×</button></div><label>Customer name<input name="customer" placeholder="e.g. Taylor Reed" required maxLength={70}/></label><label>Issue title<input name="subject" placeholder="Briefly describe the issue" required maxLength={100}/></label><label>Description<textarea name="description" placeholder="What is the customer experiencing?" required rows={3} maxLength={600}/></label><div className="form-row"><label>Category<select name="category"><option>Software</option><option>Hardware</option><option>Network</option><option>Account</option><option>Other</option></select></label><label>Priority<select name="priority"><option>Medium</option><option>Low</option><option>High</option><option>Critical</option></select></label></div><div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowNewTicket(false)}>Cancel</button><button className="primary-button" type="submit"><Plus size={16}/> Create ticket</button></div></form></div>}
-      {selected&&<div className="modal-backdrop detail-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedId(null)}}><section className="detail-modal"><div className="detail-head"><div><span className="eyebrow">{selected.id} · TICKET DETAILS</span><h2>{selected.subject}</h2><p>Created {formatDate(selected.createdAt)} · Updated {formatDate(selected.updatedAt)}</p></div><button className="close-button" onClick={()=>setSelectedId(null)} aria-label="Close details"><X size={18}/></button></div>
+      {showNewTicket&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowNewTicket(false)}}><form className="ticket-modal" role="dialog" aria-modal="true" aria-labelledby="new-ticket-title" onSubmit={addTicket}><div className="modal-head"><div><span className="eyebrow">NEW REQUEST</span><h2 id="new-ticket-title">Create a support ticket</h2><p>Capture the customer's issue to get it moving.</p></div><button type="button" className="close-button" onClick={()=>setShowNewTicket(false)}>×</button></div><label>Customer name<input name="customer" placeholder="e.g. Taylor Reed" required maxLength={70}/></label><label>Issue title<input name="subject" placeholder="Briefly describe the issue" required maxLength={100}/></label><label>Description<textarea name="description" placeholder="What is the customer experiencing?" required rows={3} maxLength={600}/></label><div className="form-row"><label>Category<select name="category"><option>Software</option><option>Hardware</option><option>Network</option><option>Account</option><option>Other</option></select></label><label>Priority<select name="priority"><option>Medium</option><option>Low</option><option>High</option><option>Critical</option></select></label></div><div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setShowNewTicket(false)}>Cancel</button><button className="primary-button" type="submit"><Plus size={16}/> Create ticket</button></div></form></div>}
+      {selected&&<div className="modal-backdrop detail-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelectedId(null)}}><section className="detail-modal" role="dialog" aria-modal="true" aria-labelledby="ticket-detail-title"><div className="detail-head"><div><span className="eyebrow">{selected.id} · TICKET DETAILS</span><h2 id="ticket-detail-title">{selected.subject}</h2><p>Created {formatDate(selected.createdAt)} · Updated {formatDate(selected.updatedAt)}</p></div><button type="button" className="close-button" onClick={()=>setSelectedId(null)} aria-label="Close details"><X size={18}/></button></div>
         <div className="detail-summary"><div><span>Customer</span><strong>{selected.customer}</strong></div><div><span>Category</span><strong>{selected.category}</strong></div><div><span>Priority</span><strong><Priority value={selected.priority}/></strong></div><div><span>Status</span><strong><span className={`status-pill ${statusClass[selected.status]}`}>{selected.status}</span></strong></div></div>
         <div className="detail-description"><h3>Issue description</h3><p>{selected.description}</p></div>
         <div className="detail-columns"><div className="detail-section"><h3><UserRound size={15}/> Assignment</h3><label className="detail-label">Support agent<select value={selected.agent} onChange={e=>assignAgent(selected,e.target.value)}><option>Unassigned</option>{agents.map(agent=><option key={agent}>{agent}</option>)}</select></label><label className="detail-label">Ticket status<select value={selected.status} onChange={e=>updateStatus(selected,e.target.value as TicketStatus)}><option>Open</option><option>In Progress</option><option>Resolved</option></select></label></div>
           <div className="detail-section"><h3><ClipboardList size={15}/> Troubleshooting log</h3><form className="inline-add" onSubmit={e=>{e.preventDefault();addTroubleshooting(selected)}}><input value={stepText} onChange={e=>setStepText(e.target.value)} placeholder="Record a troubleshooting step..." maxLength={240}/><button type="submit" disabled={!stepText.trim()}><Plus size={15}/></button></form>{selected.troubleshooting.length? <ol className="step-list">{selected.troubleshooting.map((step,i)=><li key={i}><span>{i+1}</span>{step}</li>)}</ol>:<p className="muted-empty">No troubleshooting steps recorded yet.</p>}</div></div>
-        <div className="detail-section resolution-section"><h3><CheckCircle2 size={15}/> Resolution note</h3><textarea value={resolutionText} onChange={e=>setResolutionText(e.target.value)} rows={3} maxLength={1000} placeholder="Document the fix, workaround, or final customer outcome..."/><div className="resolution-actions"><span>{selected.resolutionNote?'A resolution note is saved.':'Saving a note will mark this ticket resolved.'}</span><button className="primary-button" onClick={()=>saveResolution(selected)} disabled={!resolutionText.trim()}>Save resolution</button></div></div>
+        <div className="detail-section resolution-section"><h3><CheckCircle2 size={15}/> Resolution note</h3><textarea value={resolutionText} onChange={e=>setResolutionText(e.target.value)} rows={3} maxLength={1000} placeholder="Document the fix, workaround, or final customer outcome..."/><div className="resolution-actions"><span>{selected.resolutionNote?'A resolution note is saved.':'Saving a note will mark this ticket resolved.'}</span><button type="button" className="primary-button" onClick={()=>saveResolution(selected)} disabled={!resolutionText.trim()}>Save resolution</button></div></div>
         <div className="detail-section activity-section"><h3><MessageSquare size={15}/> Activity timeline</h3><div className="timeline">{[...(selected.activity??[])].slice().reverse().map(item=><div className="timeline-item" key={item.id}><span className={`timeline-dot ${item.kind}`}/><div><strong>{item.message}</strong><p>{item.author} · {formatDate(item.createdAt)}</p></div></div>)}</div></div>
       </section></div>}
     </div>
