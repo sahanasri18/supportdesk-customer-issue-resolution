@@ -11,7 +11,7 @@ export function getTicketCounts(tickets: Ticket[]) {
 
 export function buildTicketCsv(tickets: Ticket[]): string {
   const headers = ['Ticket ID', 'Customer', 'Subject', 'Description', 'Category', 'Priority', 'Status', 'Assigned Agent', 'Created At', 'Updated At', 'Resolution Note'];
-  const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+  const quote = (value: string) => '"' + value.replace(/"/g, '""') + '"';
   const rows = tickets.map(ticket => [
     ticket.id, ticket.customer, ticket.subject, ticket.description, ticket.category,
     ticket.priority, ticket.status, ticket.agent, ticket.createdAt, ticket.updatedAt,
