@@ -19,6 +19,8 @@ export default function App() {
   });
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All statuses');
+  const [categoryFilter, setCategoryFilter] = useState('All categories');
+  const [priorityFilter, setPriorityFilter] = useState('All priorities');
   const [showNewTicket, setShowNewTicket] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [stepText, setStepText] = useState('');
@@ -37,9 +39,25 @@ export default function App() {
   }), [tickets]);
   const filtered = useMemo(() => tickets.filter(ticket => {
     const matchesQuery = [ticket.id, ticket.customer, ticket.subject, ticket.category].join(' ').toLowerCase().includes(query.toLowerCase());
-    return matchesQuery && (statusFilter === 'All statuses' || ticket.status === statusFilter);
-  }), [tickets, query, statusFilter]);
+    const matchesStatus = statusFilter === 'All statuses' || ticket.status === statusFilter;
+    const matchesCategory = categoryFilter === 'All categories' || ticket.category === categoryFilter;
+    const matchesPriority = priorityFilter === 'All priorities' || ticket.priority === priorityFilter;
+    return matchesQuery && matchesStatus && matchesCategory && matchesPriority;
+  }), [tickets, query, statusFilter, categoryFilter, priorityFilter]);
   const selected = tickets.find(t => t.id === selectedId) ?? null;
+
+  const exportCsv = () => {
+    const headers = ['Ticket ID', 'Customer', 'Subject', 'Description', 'Category', 'Priority', 'Status', 'Assigned Agent', 'Created At', 'Updated At', 'Resolution Note'];
+    const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
+    const rows = filtered.map(t => [t.id, t.customer, t.subject, t.description, t.category, t.priority, t.status, t.agent, t.createdAt, t.updatedAt, t.resolutionNote].map(quote));
+    const csv = [headers.map(quote), ...rows].map(row => row.join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'supportdesk-tickets.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const addTicket = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -121,8 +139,8 @@ export default function App() {
               <div className="status-legend"><StatusLine label="Open" value={counts.open} color="purple"/><StatusLine label="In progress" value={counts.progress} color="blue"/><StatusLine label="Resolved" value={counts.resolved} color="green"/></div>
             </div>
           </section>
-          <section className="panel tickets-panel"><div className="panel-heading tickets-heading"><div><h2>Support tickets</h2><p>Open a ticket to add troubleshooting notes and track its resolution</p></div><button className="text-button" onClick={() => setStatusFilter('All statuses')}>Clear filters</button></div>
-            <div className="table-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search tickets, customers..." /></div><label className="filter-select"><Filter size={15}/><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All statuses</option><option>Open</option><option>In Progress</option><option>Resolved</option></select><ChevronDown size={13}/></label></div>
+          <section className="panel tickets-panel"><div className="panel-heading tickets-heading"><div><h2>Support tickets</h2><p>Open a ticket to add troubleshooting notes and track its resolution</p></div><div className="ticket-actions"><button className="export-button" onClick={exportCsv} disabled={filtered.length===0}>Export CSV</button><button className="text-button" onClick={() => {setStatusFilter('All statuses');setCategoryFilter('All categories');setPriorityFilter('All priorities');setQuery('')}}>Clear filters</button></div></div>
+            <div className="table-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search tickets, customers..." /></div><div className="filter-group"><label className="filter-select"><Filter size={15}/><select aria-label="Filter by status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option>All statuses</option><option>Open</option><option>In Progress</option><option>Resolved</option></select><ChevronDown size={13}/></label><label className="filter-select compact-filter"><select aria-label="Filter by category" value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option>All categories</option><option>Hardware</option><option>Software</option><option>Network</option><option>Account</option><option>Other</option></select><ChevronDown size={13}/></label><label className="filter-select compact-filter"><select aria-label="Filter by priority" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)}><option>All priorities</option><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select><ChevronDown size={13}/></label></div></div>
             <div className="table-scroll"><table><thead><tr><th>Ticket</th><th>Customer</th><th>Category</th><th>Priority</th><th>Assigned agent</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>
               {filtered.map(ticket=><tr key={ticket.id}><td><button className="ticket-open" onClick={()=>{setSelectedId(ticket.id);setResolutionText(ticket.resolutionNote)}}><strong className="ticket-id">{ticket.id}</strong><span className="ticket-subject">{ticket.subject}</span></button></td><td><div className="customer-cell"><div className="customer-avatar">{ticket.customer.split(' ').map(x=>x[0]).slice(0,2).join('')}</div>{ticket.customer}</div></td><td><span className="category-pill">{ticket.category}</span></td><td><Priority value={ticket.priority}/></td><td>{ticket.agent}</td><td><span className={`status-pill ${statusClass[ticket.status]}`}><i/>{ticket.status}</span></td><td className="date-cell">{formatDate(ticket.createdAt)}</td><td><button className="row-open" onClick={()=>{setSelectedId(ticket.id);setResolutionText(ticket.resolutionNote)}}>Details <ArrowUpRight size={12}/></button></td></tr>)}
               {filtered.length===0&&<tr><td colSpan={8} className="empty-state">No tickets match your search.</td></tr>}
