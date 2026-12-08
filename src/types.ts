@@ -23,5 +23,5 @@ export interface Ticket {
   agent: string;
   troubleshooting: string[];
   resolutionNote: string;
-  activity: TicketActivity[];
+  activity?: TicketActivity[];
 }
