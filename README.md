@@ -18,6 +18,7 @@ A lightweight customer-support ticket management application built with React, T
 - Provide accessible dialog labels, alert messaging, and visible keyboard focus.
 - Persist ticket data in the current browser using localStorage.
 - Use fictional sample records to explore the workflow.
+- Receive automated dependency update pull requests through Dependabot.
 
 ## Tech stack
 
@@ -42,6 +43,7 @@ Open the local URL printed by Vite.
 ```bash
 npm test
 npm run build
+npm audit
 ```
 
 ## Data and privacy
@@ -67,4 +69,4 @@ src/
 
 ## Current scope
 
-Authentication, multi-user access, server-side storage, email notifications, and real customer integrations are not included. This project demonstrates a single-agent support workflow without a backend.
+Authentication, multi-user access, server-side storage, email notifications, and real customer integrations are not included. Dependabot is configured to check npm dependencies weekly and GitHub Actions monthly. Dependency alerts still require review and testing before updates are merged. This project demonstrates a single-agent support workflow without a backend.
