@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Activity, ArrowUpRight, Bell, CheckCircle2, ChevronDown, CircleHelp, Clock3, Filter, Headphones, LayoutDashboard, Plus, Search, Settings2, ShieldCheck, Ticket as TicketIcon, Users, Zap, X, UserRound, MessageSquare, ClipboardList } from 'lucide-react';
 import { sampleTickets } from './data/sampleTickets';
 import type { Ticket, TicketActivity, TicketStatus } from './types';
+import { buildTicketCsv, getTicketCounts } from './utils/ticketUtils';
 
 const statusClass: Record<TicketStatus, string> = { Open: 'open', 'In Progress': 'progress', Resolved: 'resolved' };
 const agents = ['Alex Morgan', 'Jordan Lee', 'Casey Rivera'];
@@ -31,12 +32,7 @@ export default function App() {
     setTickets(next);
     localStorage.setItem('supportdesk-tickets', JSON.stringify(next));
   };
-  const counts = useMemo(() => ({
-    total: tickets.length,
-    open: tickets.filter(t => t.status === 'Open').length,
-    progress: tickets.filter(t => t.status === 'In Progress').length,
-    resolved: tickets.filter(t => t.status === 'Resolved').length,
-  }), [tickets]);
+  const counts = useMemo(() => getTicketCounts(tickets), [tickets]);
   const filtered = useMemo(() => tickets.filter(ticket => {
     const matchesQuery = [ticket.id, ticket.customer, ticket.subject, ticket.category].join(' ').toLowerCase().includes(query.toLowerCase());
     const matchesStatus = statusFilter === 'All statuses' || ticket.status === statusFilter;
@@ -47,10 +43,7 @@ export default function App() {
   const selected = tickets.find(t => t.id === selectedId) ?? null;
 
   const exportCsv = () => {
-    const headers = ['Ticket ID', 'Customer', 'Subject', 'Description', 'Category', 'Priority', 'Status', 'Assigned Agent', 'Created At', 'Updated At', 'Resolution Note'];
-    const quote = (value: string) => '"' + value.replaceAll('"', '""') + '"';
-    const rows = filtered.map(t => [t.id, t.customer, t.subject, t.description, t.category, t.priority, t.status, t.agent, t.createdAt, t.updatedAt, t.resolutionNote].map(quote));
-    const csv = [headers.map(quote), ...rows].map(row => row.join(',')).join('\r\n');
+    const csv = buildTicketCsv(filtered);
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a');
     link.href = url;
