@@ -4,13 +4,16 @@ A lightweight customer-support ticket management application built with React, T
 
 ## Features
 
-- Submit technical support tickets with customer, issue, category, and priority details.
-- Search and filter tickets by status, category, and priority.
-- Move tickets through Open, In Progress, and Resolved states.
+- Create support tickets with customer, issue, category, and priority details.
+- Search tickets and filter by status, category, and priority.
+- Assign tickets to a support agent.
+- Track Open, In Progress, and Resolved states.
 - Record troubleshooting steps and resolution notes.
-- View ticket totals and status breakdowns on a dashboard.
-- Persist ticket data in the browser using localStorage.
-- Load fictional sample tickets for demonstration.
+- Review a timestamped activity timeline for each ticket.
+- View live ticket totals and status distribution.
+- Export the current filtered ticket list as CSV.
+- Persist ticket data in the current browser using localStorage.
+- Use fictional sample records to explore the workflow.
 
 ## Tech stack
 
@@ -18,7 +21,8 @@ A lightweight customer-support ticket management application built with React, T
 - TypeScript
 - Vite
 - CSS
-- Lucide React icons
+- Lucide React
+- Vitest
 
 ## Getting started
 
@@ -29,29 +33,34 @@ npm run dev
 
 Open the local URL printed by Vite.
 
-## Build
+## Quality checks
 
 ```bash
+npm test
 npm run build
-npm run preview
 ```
 
 ## Data and privacy
 
-This is a front-end demonstration. Ticket data is stored only in the current browser's local storage. It is not sent to a server. Use fictional customer information when demonstrating the application.
+This is a front-end simulator. Ticket data is stored in the current browser's local storage and is not sent to a server. CSV export is generated in the browser. Use fictional customer information when demonstrating the application.
+
+Clearing this browser's site data removes locally stored tickets.
 
 ## Project structure
 
 ```text
 src/
-  components/
   data/
-  types/
+    sampleTickets.ts
+  utils/
+    ticketUtils.ts
+    ticketUtils.test.ts
   App.tsx
   main.tsx
   styles.css
+  types.ts
 ```
 
-## Scope
+## Current scope
 
-Authentication, multi-user access, server-side storage, notifications, and real customer integrations are outside the scope of this simulator.
+Authentication, multi-user access, server-side storage, email notifications, and real customer integrations are not included. This project demonstrates a single-agent support workflow without a backend.
