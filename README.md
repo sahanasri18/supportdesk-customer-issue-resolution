@@ -12,6 +12,10 @@ A lightweight customer-support ticket management application built with React, T
 - Review a timestamped activity timeline for each ticket.
 - View live ticket totals and status distribution.
 - Export the current filtered ticket list as CSV.
+- Validate required ticket fields and reject blank-only entries.
+- Show a clear warning if browser storage cannot save changes.
+- Reset the workspace to its original fictional demo tickets with confirmation.
+- Provide accessible dialog labels, alert messaging, and visible keyboard focus.
 - Persist ticket data in the current browser using localStorage.
 - Use fictional sample records to explore the workflow.
 
@@ -44,7 +48,7 @@ npm run build
 
 This is a front-end simulator. Ticket data is stored in the current browser's local storage and is not sent to a server. CSV export is generated in the browser. Use fictional customer information when demonstrating the application.
 
-Clearing this browser's site data removes locally stored tickets.
+Clearing this browser's site data removes locally stored tickets. The **Reset demo data** control replaces current tickets with the original fictional examples.
 
 ## Project structure
 
